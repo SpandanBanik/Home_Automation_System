@@ -1,0 +1,47 @@
+// Minimal schema for the school exhibition project.
+// 4 devices (2 ESP32 rooms x 2 relay channels), logs, and per-room heartbeat.
+// Accounts for NextAuth are seeded separately (see nextjs/lib/users.ts) —
+// no "users" table here, kept intentionally out of scope.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "windows", "debian-openssl-3.0.x"]
+  output        = "../nextjs/node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Device {
+  id            Int         @id @default(autoincrement())
+  roomId        String      @map("room_id")      // "roomA" | "roomB"
+  channelId     String      @map("channel_id")   // "relay1" | "relay2"
+  label         String
+  ownerUsername String      @map("owner_username")
+  currentState  String      @default("OFF") @map("current_state") // "ON" | "OFF"
+
+  logs          DeviceLog[]
+
+  @@unique([roomId, channelId], name: "room_channel_unique")
+  @@map("devices")
+}
+
+model DeviceLog {
+  id        Int      @id @default(autoincrement())
+  deviceId  Int      @map("device_id")
+  state     String   // "ON" | "OFF"
+  timestamp DateTime @default(now())
+
+  device    Device   @relation(fields: [deviceId], references: [id])
+
+  @@map("device_logs")
+}
+
+model RoomStatus {
+  roomId   String   @id @map("room_id") // "roomA" | "roomB"
+  lastSeen DateTime @map("last_seen")
+
+  @@map("room_status")
+}

@@ -1,0 +1,5 @@
+node_modules/
+.next/
+.env
+prisma/migrations/dev.db
+**/node_modules/.prisma/

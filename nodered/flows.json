@@ -1,0 +1,188 @@
+[
+  {
+    "id": "mqtt-broker-cloudamqp",
+    "type": "mqtt-broker",
+    "name": "CloudAMQP",
+    "broker": "puffin.rmq2.cloudamqp.com",
+    "port": "8883",
+    "tls": "tls-config-cloudamqp",
+    "clientid": "nodered-bridge",
+    "credentials": {
+      "user": "zmpkhcvs:zmpkhcvs",
+      "password": "ZVtRgT769VcejFmLrNWU-yxKpqMM5niN"
+    }
+  },
+  {
+    "id": "tls-config-cloudamqp",
+    "type": "tls-config",
+    "name": "CloudAMQP TLS",
+    "verifyservercert": false
+  },
+  {
+    "id": "tab-main",
+    "type": "tab",
+    "label": "Home Automation - Status + Heartbeat"
+  },
+  {
+    "id": "sql-server-config",
+    "type": "MySQLdatabase",
+    "name": "HomeAutomationDB",
+    "port": "27372",
+    "database": "defaultdb",
+    "host": "mysql-5003931-smarthome176.f.aivencloud.com",
+    "db": "defaultdb",
+    "tz": "",
+    "credentials": {
+      "user": "Your_Username",
+      "password": "Your_Password"
+    }
+  },
+  {
+    "id": "sub-status-roomA-1",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomA/relay1/status",
+    "topic": "home/roomA/relay1/status",
+    "qos": "1",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-status"
+      ]
+    ]
+  },
+  {
+    "id": "sub-status-roomA-2",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomA/relay2/status",
+    "topic": "home/roomA/relay2/status",
+    "qos": "1",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-status"
+      ]
+    ]
+  },
+  {
+    "id": "sub-status-roomB-1",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomB/relay1/status",
+    "topic": "home/roomB/relay1/status",
+    "qos": "1",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-status"
+      ]
+    ]
+  },
+  {
+    "id": "sub-status-roomB-2",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomB/relay2/status",
+    "topic": "home/roomB/relay2/status",
+    "qos": "1",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-status"
+      ]
+    ]
+  },
+  {
+    "id": "fn-tag-status",
+    "type": "function",
+    "z": "tab-main",
+    "name": "Parse topic -> roomId/channelId/state",
+    "func": "// topic: home/<roomId>/<channelId>/status\nconst parts = msg.topic.split('/');\nmsg.roomId = parts[1];\nmsg.channelId = parts[2];\nmsg.state = msg.payload.toString(); // \"ON\" or \"OFF\"\nreturn msg;",
+    "outputs": 1,
+    "wires": [
+      [
+        "fn-update-current-state",
+        "fn-insert-log"
+      ]
+    ]
+  },
+  {
+    "id": "fn-update-current-state",
+    "type": "function",
+    "z": "tab-main",
+    "name": "Build UPDATE devices query",
+    "func": "msg.topic = \"UPDATE devices SET current_state = ? WHERE room_id = ? AND channel_id = ?\";\nmsg.payload = [msg.state, msg.roomId, msg.channelId];\nreturn msg;",
+    "outputs": 1,
+    "wires": [
+      [
+        "sql-exec"
+      ]
+    ]
+  },
+  {
+    "id": "fn-insert-log",
+    "type": "function",
+    "z": "tab-main",
+    "name": "Build INSERT device_logs query",
+    "func": "msg.topic = \"INSERT INTO device_logs (device_id, state, timestamp) SELECT id, ?, NOW() FROM devices WHERE room_id = ? AND channel_id = ?\";\nmsg.payload = [msg.state, msg.roomId, msg.channelId];\nreturn msg;",
+    "outputs": 1,
+    "wires": [
+      [
+        "sql-exec"
+      ]
+    ]
+  },
+  {
+    "id": "sql-exec",
+    "type": "mysql",
+    "z": "tab-main",
+    "name": "Run query",
+    "query": "",
+    "wires": [
+      []
+    ],
+    "mydb": "sql-server-config"
+  },
+  {
+    "id": "sub-heartbeat-roomA",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomA/heartbeat",
+    "topic": "home/roomA/heartbeat",
+    "qos": "0",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-heartbeat"
+      ]
+    ]
+  },
+  {
+    "id": "sub-heartbeat-roomB",
+    "type": "mqtt in",
+    "z": "tab-main",
+    "name": "roomB/heartbeat",
+    "topic": "home/roomB/heartbeat",
+    "qos": "0",
+    "broker": "mqtt-broker-cloudamqp",
+    "wires": [
+      [
+        "fn-tag-heartbeat"
+      ]
+    ]
+  },
+  {
+    "id": "fn-tag-heartbeat",
+    "type": "function",
+    "z": "tab-main",
+    "name": "Build UPSERT room_status query",
+    "func": "// topic: home/<roomId>/heartbeat\nconst roomId = msg.topic.split('/')[1];\nmsg.topic = \"UPDATE room_status SET last_seen = NOW() WHERE room_id = ?\";\nmsg.payload = [roomId];\nreturn msg;",
+    "outputs": 1,
+    "wires": [
+      [
+        "sql-exec"
+      ]
+    ]
+  }
+]
