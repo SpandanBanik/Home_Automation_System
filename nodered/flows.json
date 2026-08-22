@@ -2,20 +2,20 @@
   {
     "id": "mqtt-broker-cloudamqp",
     "type": "mqtt-broker",
-    "name": "CloudAMQP",
-    "broker": "puffin.rmq2.cloudamqp.com",
+    "name": "MQTT Broker",
+    "broker": "YOUR_MQTT_HOST",
     "port": "8883",
     "tls": "tls-config-cloudamqp",
     "clientid": "nodered-bridge",
     "credentials": {
-      "user": "zmpkhcvs:zmpkhcvs",
-      "password": "ZVtRgT769VcejFmLrNWU-yxKpqMM5niN"
+      "user": "YOUR_MQTT_VHOST:YOUR_MQTT_USERNAME",
+      "password": "YOUR_MQTT_PASSWORD"
     }
   },
   {
     "id": "tls-config-cloudamqp",
     "type": "tls-config",
-    "name": "CloudAMQP TLS",
+    "name": "MQTT Broker TLS",
     "verifyservercert": false
   },
   {
@@ -27,14 +27,14 @@
     "id": "sql-server-config",
     "type": "MySQLdatabase",
     "name": "HomeAutomationDB",
-    "port": "27372",
-    "database": "defaultdb",
-    "host": "mysql-5003931-smarthome176.f.aivencloud.com",
-    "db": "defaultdb",
+    "port": "YOUR_DB_PORT",
+    "database": "YOUR_DB_NAME",
+    "host": "YOUR_DB_HOST",
+    "db": "YOUR_DB_NAME",
     "tz": "",
     "credentials": {
-      "user": "Your_Username",
-      "password": "Your_Password"
+      "user": "YOUR_DB_USERNAME",
+      "password": "YOUR_DB_PASSWORD"
     }
   },
   {

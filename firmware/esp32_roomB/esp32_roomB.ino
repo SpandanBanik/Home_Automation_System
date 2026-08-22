@@ -3,18 +3,20 @@
 #include <PubSubClient.h>
 
 // ============ THIS BOARD'S IDENTITY ============
-// Fixed for the exhibition — no registration, no auto-discovery.
+// Fixed per board — no registration, no auto-discovery.
 const char* ROOM_ID = "roomB";
 
 // ---------- WiFi ----------
-const char* WIFI_SSID     = "SSID";
-const char* WIFI_PASSWORD = "1234567890";
+// >>> FILL IN: your WiFi network name and password <<<
+const char* WIFI_SSID     = "YOUR_WIFI_SSID";
+const char* WIFI_PASSWORD = "YOUR_WIFI_PASSWORD";
 
-// ---------- CloudAMQP MQTT broker ----------
-const char* MQTT_HOST     = "puffin.rmq2.cloudamqp.com";
-const int   MQTT_PORT     = 8883;
-const char* MQTT_USER     = "zmpkhcvs:zmpkhcvs";
-const char* MQTT_PASSWORD = "ZVtRgT769VcejFmLrNWU-yxKpqMM5niN";
+// ---------- MQTT broker (e.g. CloudAMQP free tier) ----------
+// >>> FILL IN: your broker's host, port, username, and password <<<
+const char* MQTT_HOST     = "YOUR_MQTT_HOST";      // e.g. something.rmq2.cloudamqp.com
+const int   MQTT_PORT     = 8883;                   // standard MQTT-over-TLS port
+const char* MQTT_USER     = "YOUR_MQTT_VHOST:YOUR_MQTT_USERNAME";
+const char* MQTT_PASSWORD = "YOUR_MQTT_PASSWORD";
 
 // ---------- Relay wiring (2 channels) ----------
 const int RELAY_PINS[2]  = { 13, 14 };
@@ -31,7 +33,7 @@ const char* CHANNEL_NAMES[2] = { "relay1", "relay2" };
 #define DEBOUNCE_MS 30                  // stable window before a press counts (bounce-safe)
 #define HEARTBEAT_INTERVAL_MS 5000UL    // heartbeat while online
 #define WIFI_RETRY_MS 3000UL            // background WiFi (re)connect attempt interval
-#define MQTT_RETRY_MS 1000UL            // background MQTT (re)connect attempt interval (CloudAMQP-safe floor)
+#define MQTT_RETRY_MS 1000UL            // background MQTT (re)connect attempt interval
 
 bool relayState[2] = { false, false };
 int  lastRawState[2];
@@ -80,7 +82,6 @@ void setChannel(int idx, bool on) {
 }
 
 // Pure toggle: flips whatever the current state is, once, per call.
-// No cycling, no multi-step sequence — one physical press = one flip.
 void toggleChannel(int idx) {
   setChannel(idx, !relayState[idx]);
 }
@@ -100,7 +101,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
   }
 }
 
-// ---------- physical switch polling (debounced, edge-triggered toggle) ----------
+// ---------- physical switch polling (debounced, position-based) ----------
 // Runs every loop() iteration unconditionally — WiFi/MQTT state never blocks this.
 void pollSwitches() {
   for (int i = 0; i < 2; i++) {
@@ -112,11 +113,7 @@ void pollSwitches() {
     }
 
     if ((millis() - lastDebounceTime[i]) > DEBOUNCE_MS) {
-      // Maintained toggle switch: position IS the state. Every flip in either
-      // direction sets the relay directly — no edge-only logic, no skipped
-      // half-cycles. LOW (pulled down) = ON, HIGH = OFF.
-      // If your relay ends up inverted vs. the physical switch, just swap
-      // the ON/OFF sides below instead of touching anything else.
+      // Maintained toggle switch: position IS the state.
       if (raw != lastStableState[i]) {
         lastStableState[i] = raw;
         bool wantOn = (raw == LOW);
@@ -128,11 +125,8 @@ void pollSwitches() {
 }
 
 // ---------- non-blocking WiFi ----------
-// Kicks off / retries a connection attempt on a timer. Never blocks loop(),
-// so switches keep working instantly whether WiFi is up, down, or reconnecting.
 void serviceWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
-
   unsigned long now = millis();
   if (now - lastWifiAttempt < WIFI_RETRY_MS) return;
   lastWifiAttempt = now;
@@ -144,7 +138,7 @@ void serviceWiFi() {
 
 // ---------- non-blocking MQTT ----------
 void serviceMQTT() {
-  if (WiFi.status() != WL_CONNECTED) return; // nothing to do without WiFi
+  if (WiFi.status() != WL_CONNECTED) return;
   if (client.connected()) return;
 
   unsigned long now = millis();
@@ -185,7 +179,6 @@ void setup() {
     lastStableState[i] = lastRawState[i];
   }
 
-  // Kick off WiFi in the background; setup() does not wait for it.
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   lastWifiAttempt = millis();
@@ -198,15 +191,12 @@ void setup() {
 }
 
 void loop() {
-  // Switches are serviced FIRST and unconditionally, every single iteration.
-  // This is what makes offline operation instant and reliable.
   pollSwitches();
 
   serviceWiFi();
   serviceMQTT();
   if (client.connected()) client.loop();
 
-  // ---------- heartbeat, only meaningful while online ----------
   if (client.connected() && millis() - lastHeartbeat >= HEARTBEAT_INTERVAL_MS) {
     publishHeartbeat();
     lastHeartbeat = millis();
