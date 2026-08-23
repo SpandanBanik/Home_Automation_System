@@ -10,7 +10,7 @@ the spots below, flash the firmware, run the app, and it's live.
 
 ---
 
-## How it fits together
+## How it fits together....
 
 ```
 Physical switch ──┐
